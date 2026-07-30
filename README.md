@@ -30,7 +30,10 @@ OPENAI_MODEL=gpt-4o-mini
 LANGFUSE_PUBLIC_KEY=
 LANGFUSE_SECRET_KEY=
 LANGFUSE_HOST=https://cloud.langfuse.com
+CORS_ORIGINS=
 ```
+
+`CORS_ORIGINS` é uma lista de origens separadas por vírgula liberadas para chamar a API a partir do browser (ex.: `https://meusite.vercel.app,http://localhost:3000`). Sem essa variável, nenhuma origem cross-origin é liberada e o `fetch` do frontend falha com erro de CORS.
 
 ## Rodando localmente
 

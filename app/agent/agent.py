@@ -29,6 +29,10 @@ def get_llm() -> ChatOpenAI:
     )
 
 
+def _get_system_message() -> SystemMessage:
+    return SystemMessage(content=langfuse.get_prompt("neuralearn_ai_system_prompt").prompt)
+
+
 def _parse_messages(messages: list[dict]) -> list[BaseMessage]:
     parsed = []
     for message in messages:
@@ -84,7 +88,7 @@ def ask_agent(question: str) -> str:
     logger.info("[%s] Pergunta recebida: %s", trace_id, question)
 
     messages = [
-        SystemMessage(content=langfuse.get_prompt("neuralearn_ai_system_prompt").prompt),
+        _get_system_message(),
         HumanMessage(content=question),
     ]
 
@@ -96,6 +100,6 @@ def ask_agent_with_messages(messages: list[dict]) -> str:
     trace_id = str(uuid.uuid4())
     logger.info("[%s] Lista de mensagens recebida (total=%d)", trace_id, len(messages))
 
-    parsed_messages = _parse_messages(messages)
+    parsed_messages = [_get_system_message(), *_parse_messages(messages)]
     response = _invoke_llm(parsed_messages, trace_id)
     return response.content

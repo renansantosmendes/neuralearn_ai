@@ -63,10 +63,12 @@ def test_ask_agent_with_messages_returns_llm_content(mocker):
     fake_llm.invoke.return_value = fake_response
 
     mocker.patch.object(agent, "get_llm", return_value=fake_llm)
+    mocker.patch.object(
+        agent.langfuse, "get_prompt", return_value=MagicMock(prompt="prompt do sistema")
+    )
     mocker.patch.object(agent, "get_langfuse_handler", return_value=None)
 
     messages = [
-        {"role": "system", "content": "voce e um assistente"},
         {"role": "user", "content": "oi"},
         {"role": "assistant", "content": "ola, como posso ajudar?"},
         {"role": "user", "content": "qual a capital do Brasil?"},
@@ -76,21 +78,30 @@ def test_ask_agent_with_messages_returns_llm_content(mocker):
 
     assert result == "resposta do llm"
     sent_messages = fake_llm.invoke.call_args.args[0]
-    assert [m.content for m in sent_messages] == [m["content"] for m in messages]
     assert sent_messages[0].type == "system"
+    assert sent_messages[0].content == "prompt do sistema"
+    assert [m.content for m in sent_messages[1:]] == [m["content"] for m in messages]
     assert sent_messages[1].type == "human"
     assert sent_messages[2].type == "ai"
     assert sent_messages[3].type == "human"
 
 
-def test_ask_agent_with_messages_rejects_invalid_role():
+def test_ask_agent_with_messages_rejects_invalid_role(mocker):
+    mocker.patch.object(
+        agent.langfuse, "get_prompt", return_value=MagicMock(prompt="prompt do sistema")
+    )
+
     messages = [{"role": "foo", "content": "oi"}]
 
     with pytest.raises(ValueError):
         agent.ask_agent_with_messages(messages)
 
 
-def test_ask_agent_with_messages_requires_content():
+def test_ask_agent_with_messages_requires_content(mocker):
+    mocker.patch.object(
+        agent.langfuse, "get_prompt", return_value=MagicMock(prompt="prompt do sistema")
+    )
+
     messages = [{"role": "user"}]
 
     with pytest.raises(ValueError):

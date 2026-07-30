@@ -3,7 +3,7 @@ import time
 import uuid
 
 from langchain_openai import ChatOpenAI
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 
 from app.core.config import settings
 from app.core.tracing import get_langfuse_handler
@@ -14,6 +14,12 @@ langfuse = Langfuse()
 
 logger = logging.getLogger(__name__)
 
+ROLE_TO_MESSAGE_CLASS = {
+    "system": SystemMessage,
+    "user": HumanMessage,
+    "assistant": AIMessage,
+}
+
 
 def get_llm() -> ChatOpenAI:
     logger.debug("Criando instância do ChatOpenAI (model=%s)", settings.OPENAI_MODEL)
@@ -23,15 +29,24 @@ def get_llm() -> ChatOpenAI:
     )
 
 
-def ask_agent(question: str) -> str:
-    trace_id = str(uuid.uuid4())
-    logger.info("[%s] Pergunta recebida: %s", trace_id, question)
+def _parse_messages(messages: list[dict]) -> list[BaseMessage]:
+    parsed = []
+    for message in messages:
+        role = message.get("role")
+        content = message.get("content")
 
+        if role not in ROLE_TO_MESSAGE_CLASS:
+            raise ValueError(f"role invalida: {role!r}. Use 'system', 'user' ou 'assistant'")
+        if content is None:
+            raise ValueError("cada mensagem precisa do campo 'content'")
+
+        parsed.append(ROLE_TO_MESSAGE_CLASS[role](content=content))
+
+    return parsed
+
+
+def _invoke_llm(messages: list[BaseMessage], trace_id: str) -> BaseMessage:
     llm = get_llm()
-    messages = [
-        SystemMessage(content=langfuse.get_prompt("neuralearn_ai_system_prompt").prompt),
-        HumanMessage(content=question),
-    ]
 
     callbacks = []
     handler = get_langfuse_handler()
@@ -61,4 +76,26 @@ def ask_agent(question: str) -> str:
         getattr(response, "usage_metadata", None),
     )
 
+    return response
+
+
+def ask_agent(question: str) -> str:
+    trace_id = str(uuid.uuid4())
+    logger.info("[%s] Pergunta recebida: %s", trace_id, question)
+
+    messages = [
+        SystemMessage(content=langfuse.get_prompt("neuralearn_ai_system_prompt").prompt),
+        HumanMessage(content=question),
+    ]
+
+    response = _invoke_llm(messages, trace_id)
+    return response.content
+
+
+def ask_agent_with_messages(messages: list[dict]) -> str:
+    trace_id = str(uuid.uuid4())
+    logger.info("[%s] Lista de mensagens recebida (total=%d)", trace_id, len(messages))
+
+    parsed_messages = _parse_messages(messages)
+    response = _invoke_llm(parsed_messages, trace_id)
     return response.content
